@@ -116,6 +116,40 @@ def plot_blueraven(LR_filename, HR_filename, title):
     voltage_graph.legend(handles=[apo_ch_line, main_ch_line, alt_line])
     voltage_graph.grid(True)
 
+
+        # --- inertial flight path ---
+    # Blue Raven logs inertial positions as 16-bit signed ints, which wrap at ±32768.
+    # Unwrap them so the path is continuous.
+    def _unwrap16(s):
+        return np.unwrap(s.to_numpy(dtype=float), period=65536)
+
+    dr = _unwrap16(LR_data['Inertial_DR_Position'])
+    cr = _unwrap16(LR_data['Inertial_CR_position'])
+    z  = _unwrap16(LR_data['Inertial_Altitude'])
+    t  = LR_data['Flight_Time_(s)'].to_numpy()
+
+    # slice to only plot ascent
+    i_apo = np.argmax(z)
+    dr, cr, z, t = dr[:i_apo+1], cr[:i_apo+1], z[:i_apo+1], t[:i_apo+1]
+
+        # --- 2D profile: altitude vs downrange ---
+    fig5, profile = plt.subplots()
+    sc2 = profile.scatter(dr, z, c=t, s=2)
+    profile.plot(dr, z, color='gray', linewidth=0.5, alpha=0.5)
+
+    profile.scatter(dr[0], z[0], color='tab:green', s=40, zorder=3, label='Start')
+    profile.scatter(dr[i_apo], z[i_apo], color='tab:red', s=40, zorder=3,
+                    label=f'Apogee ({z[i_apo]:.0f} ft @ {t[i_apo]:.1f} s)')
+
+    profile.set_xlabel('Downrange (ft)')
+    profile.set_ylabel('Altitude (ft)')
+    profile.set_title(f'Altitude vs Downrange: {title}')
+    profile.set_aspect('equal', adjustable='datalim')  # true-scale trajectory shape
+    profile.grid(True)
+    fig5.colorbar(sc2, ax=profile, label='Flight Time (s)')
+    profile.legend()
+
+
     # Enable hover on both data series
     cursor = mplcursors.cursor([blr_alt_line,
                                 spd_line,
@@ -130,7 +164,10 @@ def plot_blueraven(LR_filename, HR_filename, title):
     cursor.connect("add", lambda sel: sel.annotation.set_text(
         f"t = {sel.target[0]:.2f}s\nval = {sel.target[1]:.2f}"))
 
-    #plt.show()
+
+
+
+    
     return LR_data, HR_data
 
 
@@ -141,10 +178,10 @@ if __name__ == "__main__":
     # plot_altus('plotting\data-2026\FT3\Payload_TeleMega.csv', 'FT3 Payload')
     # plot_blueraven('plotting\data-2026\FT3\Payload_BlRv_LR.csv', 'plotting\data-2026\FT3\Payload_BlRv_HR.csv', "FT3 Payload")
 
-    plot_altus('plotting\data-2026\Midland\Rocket_TeleMega.csv', 'Midland Rocket')
+    # plot_altus('plotting\data-2026\Midland\Rocket_TeleMega.csv', 'Midland Rocket')
     plot_blueraven('plotting\data-2026\Midland\Rocket_BlRv_LR.csv', 'plotting\data-2026\Midland\Rocket_BlRv_HR.csv', "Midland Rocket") 
     
-    plot_altus('plotting\data-2026\Midland\Payload_TeleMega.csv', 'Midland Payload')
+    # plot_altus('plotting\data-2026\Midland\Payload_TeleMega.csv', 'Midland Payload')
 
     plt.show()
 
